@@ -1,0 +1,2 @@
+﻿PO_Number;Vendor_ID;Line_ID;Item_ID;Item_Description;Ordered_Qty;Unit_Price_Net;Cash_Discount_Days;Cash_Discount_Percent;Net_Payment_Days
+PO-TEST-201;VEND-TEST;1;ART-03;"27""-Monitor 4K";20;380,00 €;14;3,0;30

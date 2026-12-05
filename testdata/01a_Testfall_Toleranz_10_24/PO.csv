@@ -1,0 +1,2 @@
+﻿PO_Number;Vendor_ID;Line_ID;Item_ID;Item_Description;Ordered_Qty;Unit_Price_Net;Cash_Discount_Days;Cash_Discount_Percent;Net_Payment_Days
+PO-TEST-101;VEND-TEST;1;ART-06;Toleranz-Testartikel;100;10,00 €;14;3,0;30
