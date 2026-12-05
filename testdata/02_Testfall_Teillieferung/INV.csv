@@ -1,0 +1,2 @@
+﻿Invoice_Number;PO_Reference;Line_ID;Item_ID;Billed_Qty;Billed_Price_Net;Inv_Cash_Discount_Days;Inv_Cash_Discount_Percent;Inv_Net_Payment_Days
+INV-TEST-201;PO-TEST-201;1;ART-03;20;380,00 €;14;3,0;30
