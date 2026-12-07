@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { importCsv } from '../src/engine/importCsv'
 import { reviewInvoices, ReviewRangeError } from '../src/engine/reviewInvoices'
+import { serializeReview } from '../src/engine/reviewJson'
 
 async function review(po: File, gr: File, inv: File) {
   const report = reviewInvoices({
@@ -41,6 +42,14 @@ describe('Rechnungsprüfung', () => {
     const result = await review(file('PO.csv'), file('GR.csv'), file('INV.csv'))
     expect(result.invoices).toHaveLength(1)
     expect(result.invoices[0]).toMatchObject({ status, approvedNetCents: approved, blockedNetCents: blocked })
+    const report = JSON.parse(serializeReview(result))
+    expect(report.invoices[0]).toMatchObject({
+      status,
+      payment_status: { FULL_APPROVAL: 'APPROVED', PARTIAL_APPROVAL: 'PARTIALLY_BLOCKED', FULL_BLOCK: 'REJECTED' }[status],
+      next_action: status === 'FULL_BLOCK' ? 'PROCUREMENT_REVIEW' : null,
+      approved_net_cents: approved,
+      blocked_net_cents: blocked,
+    })
     if (folder.startsWith('01a')) {
       expect(result.invoices[0].positions[0].price).toMatchObject({ toleranceCriteria: ['ABSOLUTE'], lineDifferenceCents: 2400 })
     }
@@ -150,5 +159,59 @@ describe('Rechnungsprüfung', () => {
       ['GR-1;PO-A;1;ART-A;100;01.10.2026'],
       ['INV-A;PO-A;1;ART-A;100;90071992547409,91;14;3;30'],
     )).rejects.toBeInstanceOf(ReviewRangeError)
+  })
+
+  it('stuft eine teilweise fehlende Gratismenge als Teilfreigabe ein', async () => {
+    const result = await scenario([
+      'PO-A;V1;1;ART-A;Artikel A;10;20;14;3;30',
+      'PO-A;V1;2;ART-B;Artikel B;10;0;14;3;30',
+    ], [
+      'GR-1;PO-A;1;ART-A;10;01.10.2026',
+    ], [
+      'INV-A;PO-A;1;ART-A;10;20;14;3;30',
+      'INV-A;PO-A;2;ART-B;10;0;14;3;30',
+    ])
+    expect(result.invoices[0]).toMatchObject({
+      status: 'PARTIAL_APPROVAL', paymentStatus: 'PARTIALLY_BLOCKED',
+      billedNetCents: 20000, approvedNetCents: 20000, blockedNetCents: 0,
+    })
+    expect(result.invoices[0].positions[1]).toMatchObject({ approvedQty: 0, blockedQty: 10 })
+  })
+
+  it('weist fehlenden Wareneingang als Zahlungsstopp mit Klärungsauftrag aus', async () => {
+    const result = await scenario(
+      ['PO-A;V1;1;ART-A;Artikel;10;20;14;3;30'],
+      [],
+      ['INV-A;PO-A;1;ART-A;10;20;14;3;30'],
+    )
+    expect(result.invoices[0]).toMatchObject({
+      status: 'FULL_BLOCK', paymentStatus: 'REJECTED', nextAction: 'PROCUREMENT_REVIEW',
+      approvedNetCents: 0, blockedNetCents: 20000,
+    })
+  })
+
+  it('serialisiert Batch, Positionen, Toleranzwerte und Quellen deterministisch', async () => {
+    const run = () => scenario(
+      ['PO-A;V1;1;ART-A;Artikel;100;10;14;3;30'],
+      ['GR-1;PO-A;1;ART-A;100;01.10.2026', 'GR-2;PO-A;1;ART-B;100;01.10.2026'],
+      ['INV-A;PO-A;1;ART-A;100;10,24;14;3;30'],
+    )
+    const json = serializeReview(await run())
+    expect(json).toBe(serializeReview(await run()))
+    const report = JSON.parse(json)
+    expect(report).toMatchObject({
+      schema_version: 1, currency: 'EUR',
+      summary: { invoice_count: 1, billed_net_cents: 102400, approved_net_cents: 102400, blocked_net_cents: 0 },
+      invoices: [{
+        invoice_number: 'INV-A', vendor_ids: ['V1'], po_numbers: ['PO-A'], status: 'FULL_APPROVAL',
+        payment_terms_status: 'PASSED', payment_status: 'APPROVED',
+        positions: [{
+          line_id: '1', item_id: 'ART-A', approved_qty: 100, blocked_qty: 0, status: 'APPROVED_WITH_TOLERANCE',
+          price: { unit_difference_cents: 24, line_difference_cents: 2400, tolerance_criteria: ['ABSOLUTE'] },
+          messages: [expect.objectContaining({ code: 'GR_ITEM_MISMATCH', source: { file: 'GR.csv', line: 3 } }), expect.anything()],
+        }],
+      }],
+    })
+    expect(report.invoices[0].positions[0].price.relative_difference_percent).toBeCloseTo(2.4)
   })
 })

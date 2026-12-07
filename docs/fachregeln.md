@@ -44,9 +44,11 @@ Mit **Entscheidung** markierte Punkte sind unsere Auslegung, wo der Auftrag nich
 | Status | Bedingung | payment_status | Beträge |
 | --- | --- | --- | --- |
 | `FULL_BLOCK` | Konditionen schlechter gestellt, oder keine Position hat eine freigabefähige Menge > 0, oder jede Position hat eine unzulässige Preiserhöhung | `REJECTED` | freigegeben 0, gesperrt = Rechnungssumme |
-| `FULL_APPROVAL` | Kein Fall von `FULL_BLOCK` und gesperrter Betrag = 0 | `APPROVED` | freigegeben = Rechnungssumme |
+| `FULL_APPROVAL` | Konforme Zahlungskonditionen und alle Positionen vollständig freigegeben | `APPROVED` | freigegeben = Rechnungssumme |
 | `PARTIAL_APPROVAL` | Alle übrigen Fälle | `PARTIALLY_BLOCKED` | aus den Positionen summiert |
 
 **Entscheidung:** Bei der Gegenprobe von Testfall 1 (10,26 €) ist die einzige Position unzulässig erhöht, also sind alle Positionen betroffen: `FULL_BLOCK`, 1.026,00 € gesperrt. Alternative Lesart wäre `PARTIAL_APPROVAL` mit 1.000,00 € frei und 26,00 € gesperrt. Wir folgen der Statustabelle des Auftrags wörtlich.
 
 Rundungen kommen nicht vor, weil Mengen ganzzahlig sind und Preise ganze Cent. Wird später doch gerundet, dann kaufmännisch (ab 0,5 Cent aufrunden) und nur an einer einzigen Stelle im Code.
+
+Auch bei einer Position mit 0 Cent weist der Status auf eine fehlende Menge hin. Bei `FULL_BLOCK` enthält das Prüfergebnis den Klärungsauftrag `PROCUREMENT_REVIEW` für den Einkauf.

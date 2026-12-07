@@ -10,11 +10,11 @@ Der Code wurde mit OpenAI Codex generiert; die fachliche Steuerung und Prüfung 
 
 **Live-Version:** https://invoicematch-lac.vercel.app
 
-## Stand des Prototyps
+## Prüflauf starten
 
-Wählen Sie aus einem Testdatenordner die drei CSV-Dateien für GR, Inv und PO aus und klicken Sie auf **Start**. Die Anwendung liest die Dateien lokal im Browser ein und prüft je Rechnung Zuordnung, Zahlungskonditionen, Mengen und Preise. Bei CSV-Fehlern zeigt der Dialog die betroffene Datei und, sofern verfügbar, die Zeilennummer. Bei Erfolg zeigt die Oberfläche die Zahl der eingelesenen Positionen. Die Prüfergebnisse samt Hinweisen liegen intern vor. Die Batch- und Detailansicht, der JSON-Export und die Überarbeitung des Farbschemas sind für spätere Schritte vorgesehen.
+Wählen Sie aus einem Testdatenordner die drei CSV-Dateien für GR, Inv und PO aus und klicken Sie auf **Start**. Die Anwendung liest und prüft die Belege lokal im Browser. Bei CSV-Fehlern zeigt der Dialog die betroffene Datei und, sofern verfügbar, die Zeilennummer. Nach einem erfolgreichen Prüflauf erscheinen Batchübersicht und Rechnungsdetail. Wählen Sie eine Rechnungsnummer, um deren Positionen und Prüfhinweise zu sehen.
 
-Die folgenden Funktionen und Projektstrukturen beschreiben den geplanten Ausbau der Rechnungsprüfung.
+**JSON herunterladen** exportiert den vollständigen Batch, einschließlich Rechnungsstatus, Zahlungskonditionen, Klärungsauftrag und Positionsprotokoll. Derselbe Bericht lässt sich im JSON-Inspektor aufklappen. `schema_version` bezeichnet die Strukturversion, `currency` die Währung. Felder mit der Endung `_cents` enthalten ganze Cent. Beträge in der Oberfläche erscheinen im deutschen Euroformat.
 
 ## Funktionen
 

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { importCsv, type FileKind, type ImportIssue } from '../engine/importCsv'
 import { reviewInvoices, ReviewRangeError, type ReviewReport } from '../engine/reviewInvoices'
+import ReviewResults from './ReviewResults'
 
 const fields = [
   { kind: 'GR', title: 'Wareneingänge' },
@@ -108,11 +109,12 @@ export default function App() {
         <div aria-live="polite">
           {review && (
             <section className="success">
-              <strong>Prüfungsprozess gestartet</strong>
+              <strong>Prüflauf abgeschlossen</strong>
               <p>{review.rowCounts.GR} GR-, {review.rowCounts.Inv} Inv- und {review.rowCounts.PO} PO-Zeilen eingelesen.</p>
             </section>
           )}
         </div>
+        {review && <ReviewResults report={review.report} />}
       </main>
 
       <dialog ref={errorDialog} aria-labelledby="error-title">

@@ -4,7 +4,13 @@ type Row<K extends FileKind> = NonNullable<ImportedFile<K>['rows'][number]['valu
 type Order = Row<'PO'>
 type Invoice = Row<'Inv'>
 
-type InvoiceStatus = 'FULL_APPROVAL' | 'PARTIAL_APPROVAL' | 'FULL_BLOCK'
+const governance = {
+  FULL_APPROVAL: { paymentStatus: 'APPROVED', nextAction: null },
+  PARTIAL_APPROVAL: { paymentStatus: 'PARTIALLY_BLOCKED', nextAction: null },
+  FULL_BLOCK: { paymentStatus: 'REJECTED', nextAction: 'PROCUREMENT_REVIEW' },
+} as const
+
+type InvoiceStatus = keyof typeof governance
 type PositionStatus = 'APPROVED' | 'APPROVED_WITH_TOLERANCE' | 'PARTIALLY_BLOCKED' | 'BLOCKED'
 type TermsStatus = 'PASSED' | 'WORSE' | 'UNVERIFIED'
 type ToleranceCriterion = 'RELATIVE' | 'ABSOLUTE'
@@ -30,6 +36,7 @@ interface Totals {
 interface PriceReview {
   unitDifferenceCents: number
   lineDifferenceCents: number
+  relativeDifferencePercent: number | null
   toleranceCriteria: ToleranceCriterion[]
   exceedsTolerance: boolean
 }
@@ -62,7 +69,8 @@ interface InvoiceReview extends Totals {
   poNumbers: string[]
   vendorIds: string[]
   status: InvoiceStatus
-  paymentStatus: 'APPROVED' | 'PARTIALLY_BLOCKED' | 'REJECTED'
+  paymentStatus: (typeof governance)[InvoiceStatus]['paymentStatus']
+  nextAction: (typeof governance)[InvoiceStatus]['nextAction']
   paymentTermsStatus: TermsStatus
   positions: PositionReview[]
   messages: ReviewMessage[]
@@ -141,6 +149,9 @@ function reviewPrice(invoice: Invoice, order: Order): PriceReview {
   return {
     unitDifferenceCents,
     lineDifferenceCents,
+    relativeDifferencePercent: order.Unit_Price_Net > 0
+      ? unitDifferenceCents / order.Unit_Price_Net * 100
+      : null,
     toleranceCriteria,
     exceedsTolerance: unitDifferenceCents > 0 && toleranceCriteria.length === 0,
   }
@@ -173,9 +184,10 @@ function reviewPosition(
 
   let eligibleQty = 0
   let price: PriceReview | null = null
-  if (matchingStock && !itemMismatch && !duplicateInvoiceLine) {
+  const canMatch = matchingStock && !itemMismatch && !duplicateInvoiceLine
+  if (canMatch) {
     eligibleQty = Math.min(invoice.Billed_Qty, matchingStock.availableReceiptQty, matchingStock.openQty)
-    if (matchingStock.availableReceiptQty === 0) {
+    if (matchingStock.availableReceiptQty === 0 && invoice.Billed_Qty > 0) {
       note('NO_GOODS_RECEIPT', 'Kein anrechenbarer Wareneingang verfügbar.')
     } else if (matchingStock.availableReceiptQty < invoice.Billed_Qty) {
       note('INSUFFICIENT_GOODS_RECEIPT', 'Rechnungsmenge übersteigt den verfügbaren Wareneingang.')
@@ -183,7 +195,6 @@ function reviewPosition(
     if (matchingStock.openQty < invoice.Billed_Qty) {
       note('INSUFFICIENT_ORDER_QTY', 'Rechnungsmenge übersteigt die offene Bestellmenge.')
     }
-
   }
 
   if (order && !itemMismatch) {
@@ -200,7 +211,7 @@ function reviewPosition(
   const priceBlockedNetCents = price?.exceedsTolerance ? exact(eligibleQty * price.unitDifferenceCents) : 0
   const blockedNetCents = exact(quantityBlockedNetCents + priceBlockedNetCents)
   let status: PositionStatus = 'APPROVED'
-  if (eligibleQty === 0) status = 'BLOCKED'
+  if (!canMatch || (eligibleQty === 0 && invoice.Billed_Qty > 0)) status = 'BLOCKED'
   else if (eligibleQty < invoice.Billed_Qty || price?.exceedsTolerance) status = 'PARTIALLY_BLOCKED'
   else if (price?.toleranceCriteria.length) status = 'APPROVED_WITH_TOLERANCE'
 
@@ -332,18 +343,23 @@ export function reviewInvoices(input: {
       }
     }
 
-    const totals = sumTotals(positions)
-    const status = fullBlock ? 'FULL_BLOCK' : totals.blockedNetCents === 0 ? 'FULL_APPROVAL' : 'PARTIAL_APPROVAL'
+    const allPositionsApproved = positions.every(({ status }) =>
+      status === 'APPROVED' || status === 'APPROVED_WITH_TOLERANCE',
+    )
+    let status: InvoiceStatus = 'PARTIAL_APPROVAL'
+    if (fullBlock) status = 'FULL_BLOCK'
+    else if (paymentTermsStatus === 'PASSED' && allPositionsApproved) status = 'FULL_APPROVAL'
+
     invoices.push({
       invoiceNumber,
       poNumbers: [...poNumbers].sort(),
       vendorIds: [...vendorIds].sort(),
       status,
-      paymentStatus: status === 'FULL_BLOCK' ? 'REJECTED' : status === 'FULL_APPROVAL' ? 'APPROVED' : 'PARTIALLY_BLOCKED',
+      ...governance[status],
       paymentTermsStatus,
       positions,
       messages: notes,
-      ...totals,
+      ...sumTotals(positions),
     })
   }
 
