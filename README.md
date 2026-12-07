@@ -10,6 +10,12 @@ Der Code wurde mit OpenAI Codex generiert; die fachliche Steuerung und Prüfung 
 
 **Live-Version:** https://invoicematch-lac.vercel.app
 
+## Stand des Prototyps
+
+Der aktuelle Stand auf GitHub umfasst die Dateiauswahl für GR, Inv und PO sowie die CSV-Aufbereitung. Wählen Sie aus einem Testdatenordner die drei CSV-Dateien aus und klicken Sie auf **Start**. Die Anwendung liest die Dateien lokal im Browser ein. Bei CSV-Fehlern zeigt der Dialog die betroffene Datei und, sofern verfügbar, die Zeilennummer. Bei Erfolg sehen Sie die Zahl der eingelesenen Positionen.
+
+Die folgenden Funktionen und Projektstrukturen beschreiben den geplanten Ausbau der Rechnungsprüfung.
+
 ## Funktionen
 
 - Upload von drei CSV-Dateien (PO.csv, GR.csv, INV.csv) im deutschen ERP-Format
