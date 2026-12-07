@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { importCsv, type FileKind, type ImportIssue } from '../engine/importCsv'
 import { reviewInvoices, ReviewRangeError, type ReviewReport } from '../engine/reviewInvoices'
 import ReviewResults from './ReviewResults'
+import logo from '../../Leuchtendes grünes I mit Swoosh.png'
 
 const fields = [
   { kind: 'GR', title: 'Wareneingänge' },
@@ -57,27 +58,38 @@ export default function App() {
     <>
       <header className="topbar">
         <div className="shell brand">
-          <span className="brand-mark" aria-hidden="true">IM</span>
-          <span>InvoiceMatch</span>
+          <div className="brand-name">
+            <img className="brand-mark" src={logo} alt="" width="44" height="44" />
+            <span>InvoiceMatch</span>
+          </div>
+          <span className="brand-context">Prüf-Cockpit</span>
         </div>
       </header>
 
       <main className="shell">
-        <div className="intro">
-          <h1>Rechnungsprüfung</h1>
-          <p>Wählen Sie für jeden Belegtyp eine CSV-Datei aus. Mit <strong>Start</strong> beginnt der Prüflauf.</p>
-        </div>
+        <section className="intro" aria-labelledby="page-title">
+          <div className="intro-copy">
+            <h1 id="page-title">Rechnungsprüfung</h1>
+            <p>Wareneingänge, Rechnungen und Bestellungen in einem Prüflauf abgleichen. Die Dateien werden lokal im Browser verarbeitet.</p>
+          </div>
+          <img className="intro-logo" src={logo} alt="" width="320" height="320" />
+        </section>
 
-        <form aria-label="CSV-Dateien für den Prüflauf" onSubmit={(event) => {
+        <form className="upload-panel" aria-label="CSV-Dateien für den Prüflauf" onSubmit={(event) => {
           event.preventDefault()
           void startReview()
         }}>
+          <div className="upload-heading">
+            <h2>Belege für den Prüflauf</h2>
+            <p>Wählen Sie je Belegtyp eine CSV-Datei und klicken Sie auf <strong>Start</strong>.</p>
+          </div>
+
           <div className="file-grid">
             {fields.map(({ kind, title }) => {
               const file = files[kind]
               return (
-                <section className="file-card" key={kind} aria-labelledby={'title-' + kind}>
-                  <h2 id={'title-' + kind}>{kind}</h2>
+                <section className="file-card" key={kind} aria-labelledby={'title-' + kind} data-selected={!!file}>
+                  <h3 id={'title-' + kind}>{kind}</h3>
                   <p>{title}</p>
                   <label className="file-picker">
                     <input
@@ -90,8 +102,11 @@ export default function App() {
                         setReview(undefined)
                       }}
                     />
-                    <span className="file-name">{file?.name ?? 'Keine Datei ausgewählt'}</span>
-                    <span className="file-button">{file ? 'Datei ändern' : 'Datei auswählen'}</span>
+                    <span className="file-glyph" aria-hidden="true" />
+                    <span className="file-picker-copy">
+                      <span className="file-button">{file ? 'Datei ändern' : 'Datei auswählen'}</span>
+                      <span className="file-name">{file?.name ?? 'Keine Datei ausgewählt'}</span>
+                    </span>
                   </label>
                 </section>
               )
