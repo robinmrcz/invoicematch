@@ -11,7 +11,8 @@ async function review(po: File, gr: File, inv: File) {
     inv: await importCsv('Inv', inv),
   })
   for (const result of [report.summary, ...report.invoices, ...report.invoices.flatMap((invoice) => invoice.positions)]) {
-    expect(result.approvedNetCents + result.blockedNetCents).toBe(result.billedNetCents)
+    if (result.blockedNetCents === null) expect(result.billedNetCents).toBeNull()
+    else expect(result.approvedNetCents + result.blockedNetCents).toBe(result.billedNetCents)
   }
   return report
 }
@@ -200,7 +201,7 @@ describe('Rechnungsprüfung', () => {
     expect(json).toBe(serializeReview(await run()))
     const report = JSON.parse(json)
     expect(report).toMatchObject({
-      schema_version: 1, currency: 'EUR',
+      schema_version: 2, currency: 'EUR',
       summary: { invoice_count: 1, billed_net_cents: 102400, approved_net_cents: 102400, blocked_net_cents: 0 },
       invoices: [{
         invoice_number: 'INV-A', vendor_ids: ['V1'], po_numbers: ['PO-A'], status: 'FULL_APPROVAL',
@@ -213,5 +214,85 @@ describe('Rechnungsprüfung', () => {
       }],
     })
     expect(report.invoices[0].positions[0].price.relative_difference_percent).toBeCloseTo(2.4)
+  })
+
+  it('sperrt die Rechnung bei unlesbarem Einzelpreis und lässt ihre Mengen für andere Rechnungen verfügbar', async () => {
+    const report = await scenario([
+      'PO-A;V1;1;ART-A;Artikel A;10;20;14;3;30',
+      'PO-A;V1;2;ART-B;Artikel B;10;20;14;3;30',
+    ], [
+      'GR-1;PO-A;1;ART-A;10;01.10.2026',
+      'GR-2;PO-A;2;ART-B;10;01.10.2026',
+    ], [
+      'INV-A;PO-A;1;ART-A;10;20;14;3;30',
+      'INV-A;PO-A;2;ART-B;10;20,123;14;3;30',
+      'INV-B;PO-A;1;ART-A;10;20;14;3;30',
+    ])
+    expect(report.invoices[0]).toMatchObject({
+      status: 'FULL_BLOCK', paymentStatus: 'REJECTED',
+      billedNetCents: null, blockedNetCents: null, approvedNetCents: 0,
+      positions: [
+        { billedNetCents: 20000, blockedNetCents: 20000, approvedQty: 0 },
+        { billedQty: 10, blockedQty: 10, billedUnitNetCents: null, billedNetCents: null, status: 'BLOCKED' },
+      ],
+    })
+    expect(report.invoices[1]).toMatchObject({ status: 'FULL_APPROVAL', approvedNetCents: 20000 })
+    expect(report.invoices[0].positions[1].messages).toContainEqual(expect.objectContaining({
+      code: 'CSV_FORMAT_ERROR', text: expect.stringContaining('Billed_Price_Net'), source: { file: 'INV.csv', line: 3 },
+    }))
+    expect(JSON.parse(serializeReview(report)).summary).toEqual({
+      invoice_count: 2, billed_net_cents: null, approved_net_cents: 20000, blocked_net_cents: null,
+    })
+  })
+
+  it('blockiert zuordenbare fehlerhafte Positionen und rechnet nur gültige Wareneingänge an', async () => {
+    const report = await scenario([
+      'PO-A;V1;1;ART-A;Artikel A;10;20;14;3;30',
+      'PO-A;V1;2;ART-B;Artikel B;10;unlesbar;14;3;30',
+      'PO-A;V1;2;ART-B;Artikel B;10;10;14;3;30',
+      'PO-A;V1;3;ART-C;Artikel C;10;20;14;3;30',
+    ], [
+      'GR-1;PO-A;1;ART-A;3;01.10.2026',
+      'GR-2;PO-A;1;ART-A;7;unlesbar',
+      'GR-3;PO-A;2;ART-B;10;01.10.2026',
+      'GR-4;PO-A;3;ART-C;10;01.10.2026',
+    ], [
+      'INV-A;PO-A;1;ART-A;4;20;14;3;30',
+      'INV-A;PO-A;2;ART-B;1;10;14;3;30',
+      'INV-A;PO-A;3;;2;20;14;3;30',
+    ])
+    expect(report.invoices[0]).toMatchObject({
+      status: 'PARTIAL_APPROVAL', approvedNetCents: 6000, blockedNetCents: 7000,
+      positions: [
+        { availableReceiptQty: 3, approvedQty: 3 },
+        { status: 'BLOCKED', billedNetCents: 1000, orderUnitNetCents: null },
+        { status: 'BLOCKED', billedNetCents: 4000 },
+      ],
+    })
+    expect(report.invoices[0].positions.map(({ messages }) => messages.find(({ code }) => code === 'CSV_FORMAT_ERROR')?.source))
+      .toEqual([{ file: 'GR.csv', line: 3 }, { file: 'PO.csv', line: 3 }, { file: 'INV.csv', line: 4 }])
+  })
+
+  it('weist Rechnungszeilen ohne Rechnungsnummer gesperrt aus und zählt bekannte Sperrbeträge zum Batch', async () => {
+    const report = await scenario(
+      ['PO-A;V1;1;ART-A;Artikel A;10;20;14;3;30'],
+      ['GR-1;PO-A;1;ART-A;10;01.10.2026'],
+      ['INV-A;PO-A;1;ART-A;2;20;14;3;30', ';PO-A;1;ART-A;3;20;14;3;30'],
+    )
+    expect(report.summary).toEqual({ invoiceCount: 1, billedNetCents: 10000, approvedNetCents: 4000, blockedNetCents: 6000 })
+    const exported = JSON.parse(serializeReview(report))
+    expect(exported.unassigned_invoice_positions).toMatchObject([{
+      csv_line: 3, status: 'BLOCKED', billed_net_cents: 6000, blocked_net_cents: 6000, approved_qty: 0,
+    }])
+  })
+
+  it('verwendet bei falscher Spaltenzahl keine möglicherweise verschobenen Beträge', async () => {
+    const report = await scenario(
+      ['PO-A;V1;1;ART-A;Artikel A;10;20;14;3;30'],
+      ['GR-1;PO-A;1;ART-A;10;01.10.2026'],
+      ['INV-A;PO-A;1;ART-A;2;20;14;3;30', 'INV-A;PO-A;1;ART-A;2;20;14;30'],
+    )
+    expect(report.invoices[0]).toMatchObject({ status: 'FULL_BLOCK', billedNetCents: null })
+    expect(report.invoices[0].positions[1]).toMatchObject({ billedUnitNetCents: null, billedQty: null })
   })
 })

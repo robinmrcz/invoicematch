@@ -106,6 +106,14 @@
 
 .invoice-terms { color: var(--muted); margin-top: 5px; }
 .invoice-terms strong { margin-left: .35em; }
+.import-note {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e8cf89;
+  border-radius: 6px;
+  color: #765200;
+  background: #fff3cc;
+}
 .procurement-note {
   padding: 10px 12px;
   border: 1px solid #e8bbc0;

@@ -8,6 +8,7 @@ export interface ImportIssue {
   file: string
   line?: number
   reason: string
+  fatal?: true
 }
 
 function safeInteger(digits: string) {
@@ -116,11 +117,12 @@ const schemas = {
 }
 
 // Die Preise stehen in Cent, die Skontosätze in Basispunkten.
-// Fehlerhafte Zeilen bleiben mit ihren Rohwerten für die spätere Positionsprüfung erhalten.
+// Bei fehlerhaften Zeilen bleiben einzeln validierte Felder für die Zuordnung erhalten.
 interface ImportedRow<T> {
   line: number
   raw: Record<string, string>
   values: T | null
+  partialValues?: Partial<T>
 }
 
 export interface ImportedFile<K extends FileKind> {
@@ -132,12 +134,12 @@ export interface ImportedFile<K extends FileKind> {
 export function importCsv<K extends FileKind>(kind: K, source: File): Promise<ImportedFile<K>>
 export async function importCsv(kind: FileKind, source: File): Promise<ImportedFile<FileKind>> {
   const result: ImportedFile<FileKind> = { file: source.name, rows: [], issues: [] }
-  const addIssue = (reason: string, line?: number) => {
-    result.issues.push({ kind, file: source.name, line, reason })
+  const addIssue = (reason: string, line?: number, fatal = false) => {
+    result.issues.push({ kind, file: source.name, line, reason, ...(fatal && { fatal: true }) })
   }
 
   if (!/\.csv$/i.test(source.name)) {
-    addIssue('Eine Datei mit der Endung .csv ist erforderlich.')
+    addIssue('Eine Datei mit der Endung .csv ist erforderlich.', undefined, true)
     return result
   }
 
@@ -147,7 +149,7 @@ export async function importCsv(kind: FileKind, source: File): Promise<ImportedF
     content = new TextDecoder('utf-8').decode(bytes)
     if (content.includes('\uFFFD')) content = new TextDecoder('windows-1252').decode(bytes)
   } catch {
-    addIssue('Die Datei konnte nicht gelesen werden.')
+    addIssue('Die Datei konnte nicht gelesen werden.', undefined, true)
     return result
   }
 
@@ -171,15 +173,15 @@ export async function importCsv(kind: FileKind, source: File): Promise<ImportedF
 
       if (!header) {
         if (errors.length) {
-          addIssue('Ungültige CSV-Anführungszeichen in der Kopfzeile.', rowLine)
+          addIssue('Ungültige CSV-Anführungszeichen in der Kopfzeile.', rowLine, true)
           parser.abort()
           return
         }
         header = cells
         const missing = Object.keys(schema.shape).filter((name) => !cells.includes(name))
-        if (missing.length) addIssue('Fehlende Spalten: ' + missing.join(', '), rowLine)
+        if (missing.length) addIssue('Fehlende Spalten: ' + missing.join(', '), rowLine, true)
         if (new Set(cells).size !== cells.length || cells.includes('')) {
-          addIssue('Leere oder mehrdeutige Spaltennamen.', rowLine)
+          addIssue('Leere oder mehrdeutige Spaltennamen.', rowLine, true)
         }
         if (result.issues.length) parser.abort()
         return
@@ -187,13 +189,16 @@ export async function importCsv(kind: FileKind, source: File): Promise<ImportedF
 
       const raw = Object.fromEntries(header.map((name, index) => [name, cells[index] ?? '']))
       if (errors.length) {
-        addIssue('Ungültige CSV-Anführungszeichen.', rowLine)
-        result.rows.push({ line: rowLine, raw, values: null })
+        addIssue('Ungültige CSV-Anführungszeichen. Die Datensatzgrenzen sind nicht sicher erkennbar.', rowLine, true)
+        parser.abort()
         return
       }
       if (cells.length !== header.length) {
         addIssue('Die Anzahl der Felder stimmt nicht mit der Kopfzeile überein.', rowLine)
-        result.rows.push({ line: rowLine, raw, values: null })
+        const partialValues = kind === 'Inv' && header[0] === 'Invoice_Number' && cells[0]
+          ? { Invoice_Number: cells[0] }
+          : undefined
+        result.rows.push({ line: rowLine, raw, values: null, partialValues })
         return
       }
 
@@ -202,14 +207,20 @@ export async function importCsv(kind: FileKind, source: File): Promise<ImportedF
         for (const issue of parsed.error.issues) {
           addIssue(issue.path.join('.') + ': ' + issue.message, rowLine)
         }
+        const partialValues = Object.fromEntries(Object.entries(schema.shape).flatMap(([name, field]) => {
+          const parsedField = field.safeParse(raw[name])
+          return parsedField.success ? [[name, parsedField.data]] : []
+        }))
+        result.rows.push({ line: rowLine, raw, values: null, partialValues })
+      } else {
+        result.rows.push({ line: rowLine, raw, values: parsed.data })
       }
-      result.rows.push({ line: rowLine, raw, values: parsed.success ? parsed.data : null })
     },
   })
 
-  if (!header && !result.issues.length) addIssue('Die CSV-Kopfzeile fehlt.')
+  if (!header && !result.issues.length) addIssue('Die CSV-Kopfzeile fehlt.', undefined, true)
   if (header && kind !== 'GR' && !result.rows.length && !result.issues.length) {
-    addIssue('Die Datei enthält keine Belegpositionen.')
+    addIssue('Die Datei enthält keine Belegpositionen.', undefined, true)
   }
   return result
 }

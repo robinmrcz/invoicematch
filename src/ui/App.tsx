@@ -36,7 +36,7 @@ export default function App() {
       ])
       const errors = [...gr.issues, ...inv.issues, ...po.issues]
       setIssues(errors)
-      if (errors.length) {
+      if (errors.some(({ fatal }) => fatal)) {
         errorDialog.current?.showModal()
         return
       }

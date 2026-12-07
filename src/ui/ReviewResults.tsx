@@ -22,6 +22,10 @@ function quantity(value: number | null) {
   return value === null ? '—' : integer.format(value)
 }
 
+function totalAmount(cents: number | null) {
+  return cents === null ? 'Nicht berechenbar' : euro(cents)
+}
+
 const termsLabels: Record<Invoice['paymentTermsStatus'], string> = {
   PASSED: 'Konform',
   WORSE: 'Schlechter oder unvollständig',
@@ -61,9 +65,9 @@ function Amounts({ totals, count }: {
   return (
     <dl className="review-metrics">
       {count !== undefined && <div><dt>Geprüfte Rechnungen</dt><dd>{quantity(count)}</dd></div>}
-      <div><dt>Rechnungsbetrag netto</dt><dd>{euro(totals.billedNetCents)}</dd></div>
+      <div><dt>Rechnungsbetrag netto</dt><dd>{totalAmount(totals.billedNetCents)}</dd></div>
       <div><dt>Freigegeben netto</dt><dd>{euro(totals.approvedNetCents)}</dd></div>
-      <div><dt>Gesperrt netto</dt><dd>{euro(totals.blockedNetCents)}</dd></div>
+      <div><dt>Gesperrt netto</dt><dd>{totalAmount(totals.blockedNetCents)}</dd></div>
     </dl>
   )
 }
@@ -89,11 +93,11 @@ function Messages({ messages }: { messages: ReviewReport['messages'] }) {
   )
 }
 
-function PositionAudit({ invoice }: { invoice: Invoice }) {
+function PositionAudit({ positions, title, label }: { positions: Position[]; title: string; label: string }) {
   return (
     <div className="position-audit">
-      <h3>Positionsaudit</h3>
-      <ScrollTable label={'Positionsaudit für ' + invoice.invoiceNumber}>
+      <h3>{title}</h3>
+      <ScrollTable label={label}>
         <thead>
           <tr>
             <th scope="col">Bestellposition</th>
@@ -105,14 +109,14 @@ function PositionAudit({ invoice }: { invoice: Invoice }) {
           </tr>
         </thead>
         <tbody>
-          {invoice.positions.map((position) => {
+          {positions.map((position) => {
             const price = position.price
             const notes = position.messages.filter(({ code }) => code !== 'PRICE_WITHIN_TOLERANCE')
             return (
               <tr key={position.csvLine}>
                 <th scope="row">
-                  {position.poNumber} · {position.lineId}
-                  <small>{position.itemId} · Inv-Zeile {position.csvLine}</small>
+                  {[position.poNumber, position.lineId].filter(Boolean).join(' · ') || 'Nicht zugeordnet'}
+                  <small>{position.itemId && position.itemId + ' · '}Inv-Zeile {position.csvLine}</small>
                 </th>
                 <td>
                   <dl className="audit-values">
@@ -138,9 +142,9 @@ function PositionAudit({ invoice }: { invoice: Invoice }) {
                 ) : '—'}</td>
                 <td>
                   <dl className="audit-values">
-                    <div><dt>Berechnet</dt><dd>{euro(position.billedNetCents)}</dd></div>
+                    <div><dt>Rechnungsbetrag</dt><dd>{totalAmount(position.billedNetCents)}</dd></div>
                     <div><dt>Freigegeben</dt><dd>{euro(position.approvedNetCents)}</dd></div>
-                    <div><dt>Gesperrt</dt><dd>{euro(position.blockedNetCents)}</dd></div>
+                    <div><dt>Gesperrt</dt><dd>{totalAmount(position.blockedNetCents)}</dd></div>
                   </dl>
                 </td>
                 <td className="audit-notes">
@@ -164,6 +168,7 @@ export default function ReviewResults({ report }: { report: ReviewReport }) {
   const [showJson, setShowJson] = useState(false)
   const detail = useRef<HTMLElement>(null)
   const selected = report.invoices.find(({ invoiceNumber }) => invoiceNumber === selectedNumber) ?? report.invoices[0]
+  const hasFormatErrors = report.messages.some(({ code }) => code === 'CSV_FORMAT_ERROR')
   const json = useMemo(() => showJson ? serializeReview(report) : '', [showJson, report])
 
   function downloadReport() {
@@ -183,6 +188,15 @@ export default function ReviewResults({ report }: { report: ReviewReport }) {
           <button type="button" className="review-download" onClick={downloadReport}>JSON herunterladen</button>
         </div>
         <Amounts totals={report.summary} count={report.summary.invoiceCount} />
+        {hasFormatErrors && (
+          <p className="import-note">
+            Einzelne CSV-Zeilen enthalten Formatfehler.
+            {report.summary.billedNetCents === null && ' Die Rechnungs- und Sperrsummen des Batch sind unvollständig.'}
+            {!!report.unassignedInvoicePositions.length && (
+              <> <a href="#unassigned-invoice-positions">Rechnungszeilen ohne Zuordnung ansehen</a></>
+            )}
+          </p>
+        )}
         <ScrollTable label="Geprüfte Rechnungen">
           <thead>
             <tr>
@@ -213,11 +227,11 @@ export default function ReviewResults({ report }: { report: ReviewReport }) {
                   </button>
                 </th>
                 <td>{invoice.vendorIds.join(', ') || 'Nicht zugeordnet'}</td>
-                <td>{invoice.poNumbers.join(', ')}</td>
+                <td>{invoice.poNumbers.join(', ') || 'Nicht zugeordnet'}</td>
                 <td><Status status={invoice.status} /></td>
-                <td className="review-money">{euro(invoice.billedNetCents)}</td>
+                <td className="review-money">{totalAmount(invoice.billedNetCents)}</td>
                 <td className="review-money">{euro(invoice.approvedNetCents)}</td>
-                <td className="review-money">{euro(invoice.blockedNetCents)}</td>
+                <td className="review-money">{totalAmount(invoice.blockedNetCents)}</td>
               </tr>
             ))}
           </tbody>
@@ -242,7 +256,17 @@ export default function ReviewResults({ report }: { report: ReviewReport }) {
             <p className="procurement-note"><strong>Klärungsauftrag an den Einkauf.</strong> Zahlung gesperrt.</p>
           )}
           {!!selected.messages.length && <Messages messages={selected.messages} />}
-          <PositionAudit invoice={selected} />
+          <PositionAudit positions={selected.positions} title="Positionsaudit" label={'Positionsaudit für ' + selected.invoiceNumber} />
+        </section>
+      )}
+
+      {!!report.unassignedInvoicePositions.length && (
+        <section className="review-panel" id="unassigned-invoice-positions" aria-label="Rechnungszeilen ohne Zuordnung">
+          <PositionAudit
+            positions={report.unassignedInvoicePositions}
+            title="Rechnungszeilen ohne Zuordnung"
+            label="Positionsaudit für nicht zuordenbare Rechnungszeilen"
+          />
         </section>
       )}
 

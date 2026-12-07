@@ -13,6 +13,9 @@ Mit **Entscheidung** markierte Punkte sind unsere Auslegung, wo der Auftrag nich
 - **Entscheidung:** Ein Betrag mit mehr als zwei Nachkommastellen oder unlesbarem Format wird nicht gerundet oder erraten. Die Zeile wird als Formatfehler protokolliert, die betroffene Rechnungsposition gesperrt.
 - Prozentsätze (`3,0`, `3.0`, `3,0 %`) werden in Basispunkte umgerechnet (300). Mengen sind ganze Zahlen ≥ 0, Tausenderpunkte erlaubt. Datumswerte `TT.MM.JJJJ` werden als ISO-Datum gespeichert.
 - Eine fehlerhafte Zeile wird nie stillschweigend verworfen. Sie erscheint im Protokoll mit Datei, Zeilennummer und Grund.
+- **Entscheidung:** Dateiweite Fehler wie fehlende Pflichtspalten oder Anführungszeichen, die Datensatzgrenzen unklar machen, stoppen den Prüflauf. Bei einzelnen Zeilenfehlern läuft die Prüfung weiter. Eine fehlerhafte Bestellposition sperrt die zugehörigen Rechnungspositionen. Eine fehlerhafte Wareneingangszeile liefert keine anrechenbare Menge. Eine fehlerhafte Rechnungszeile bleibt im Positionsaudit und ist gesperrt.
+- **Entscheidung:** Sind Menge und Preis einer gesperrten Rechnungsposition lesbar, fließt der Betrag in die Rechnungs- und Sperrsumme ein. Ist der Betrag unbekannt, erhält die betroffene Rechnung `FULL_BLOCK`. Unbekannte Rechnungs- und Sperrsummen sind als nicht berechenbar gekennzeichnet und stehen im JSON als `null`. Der bekannte Freigabebetrag der übrigen Rechnungen bleibt ausgewiesen.
+- **Entscheidung:** Eine Zeile ohne sicher erkennbare Rechnungsnummer wird separat als gesperrt ausgewiesen. Sie zählt nicht als Rechnungsvorgang. Ihr Betrag fließt bei bekannten Werten in die Batch-Rechnungs- und -Sperrsumme ein. Auch hier bleiben die Summen bei einem unbekannten Betrag unvollständig.
 
 ## 2. Zuordnung
 

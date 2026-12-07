@@ -46,7 +46,7 @@ function exportPosition(position: Position) {
 
 export function serializeReview(report: ReviewReport) {
   const document = {
-    schema_version: 1,
+    schema_version: 2,
     currency: 'EUR',
     summary: { invoice_count: report.summary.invoiceCount, ...amounts(report.summary) },
     invoices: report.invoices.map((invoice) => ({
@@ -61,6 +61,7 @@ export function serializeReview(report: ReviewReport) {
       positions: invoice.positions.map(exportPosition),
       messages: invoice.messages,
     })),
+    unassigned_invoice_positions: report.unassignedInvoicePositions.map(exportPosition),
     messages: report.messages,
   }
   return JSON.stringify(document, null, 2) + '\n'

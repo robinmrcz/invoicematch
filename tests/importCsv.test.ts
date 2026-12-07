@@ -58,6 +58,15 @@ describe('CSV-Import', () => {
       expect.objectContaining({ file: 'Bestellungen.csv', line: 5, reason: expect.stringContaining('Unit_Price_Net') }),
     ])
     expect(result.rows[1]).toMatchObject({ line: 5, raw: { Unit_Price_Net: '12,345' }, values: null })
+    expect(result.issues[0].fatal).toBeUndefined()
+    expect(result.rows[1].partialValues).toMatchObject({ PO_Number: 'PO-1', Line_ID: '01', Ordered_Qty: 1200 })
+    expect(result.rows[1].partialValues?.Unit_Price_Net).toBeUndefined()
+  })
+
+  it('stuft offene CSV-Anführungszeichen als Dateifehler ein', async () => {
+    const csv = poHeader + '\n' + poRow('10,24').replace('27"-Monitor 4K', '"Mehrzeilig')
+    const result = await importCsv('PO', new File([csv], 'Bestellungen.csv'))
+    expect(result.issues).toMatchObject([{ file: 'Bestellungen.csv', fatal: true, line: 2 }])
   })
 
   it('ordnet Spalten anhand ihrer Namen zu und liest Windows-1252', async () => {

@@ -12,9 +12,9 @@ Der Code wurde mit OpenAI Codex generiert; die fachliche Steuerung und Prüfung 
 
 ## Prüflauf starten
 
-Wählen Sie aus einem Testdatenordner die drei CSV-Dateien für GR, Inv und PO aus und klicken Sie auf **Start**. Die Anwendung liest und prüft die Belege lokal im Browser. Bei CSV-Fehlern zeigt der Dialog die betroffene Datei und, sofern verfügbar, die Zeilennummer. Nach einem erfolgreichen Prüflauf erscheinen Batchübersicht und Rechnungsdetail. Wählen Sie eine Rechnungsnummer, um deren Positionen und Prüfhinweise zu sehen.
+Wählen Sie aus einem Testdatenordner die drei CSV-Dateien für GR, Inv und PO aus und klicken Sie auf **Start**. Die Anwendung liest und prüft die Belege lokal im Browser. Dateiweite CSV-Fehler öffnen einen Fehlerdialog. Bei einzelnen Zeilenfehlern läuft die Prüfung weiter. Das Prüfprotokoll zeigt Datei, Zeile und Fehlergrund. Wählen Sie in der Batchübersicht eine Rechnungsnummer, um deren Positionen und Prüfhinweise zu sehen.
 
-**JSON herunterladen** exportiert den vollständigen Batch, einschließlich Rechnungsstatus, Zahlungskonditionen, Klärungsauftrag und Positionsprotokoll. Derselbe Bericht lässt sich im JSON-Inspektor aufklappen. `schema_version` bezeichnet die Strukturversion, `currency` die Währung. Felder mit der Endung `_cents` enthalten ganze Cent. Beträge in der Oberfläche erscheinen im deutschen Euroformat.
+**JSON herunterladen** exportiert den vollständigen Batch, einschließlich Rechnungsstatus, Zahlungskonditionen, Klärungsauftrag und Positionsprotokoll. Derselbe Bericht lässt sich im JSON-Inspektor aufklappen. Ab `schema_version: 2` steht ein unbekannter Betrag als `null` im Bericht. Gesperrte Positionen ohne erkennbare Rechnungsnummer stehen in `unassigned_invoice_positions`. `currency` bezeichnet die Währung und berechenbare Felder mit der Endung `_cents` enthalten ganze Cent.
 
 ## Funktionen
 
