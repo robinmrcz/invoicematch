@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { importCsv, type FileKind, type ImportedFile, type ImportIssue } from '../engine/importCsv'
+import { importCsv, type FileKind, type ImportIssue } from '../engine/importCsv'
+import { reviewInvoices, ReviewRangeError, type ReviewReport } from '../engine/reviewInvoices'
 
 const fields = [
   { kind: 'GR', title: 'Wareneingänge' },
@@ -8,16 +9,15 @@ const fields = [
 ] as const
 
 type StartedReview = {
-  gr: ImportedFile<'GR'>
-  inv: ImportedFile<'Inv'>
-  po: ImportedFile<'PO'>
+  rowCounts: Record<FileKind, number>
+  report: ReviewReport
 }
 
 export default function App() {
   const [files, setFiles] = useState<Partial<Record<FileKind, File>>>({})
   const [busy, setBusy] = useState(false)
   const [review, setReview] = useState<StartedReview>()
-  const [issues, setIssues] = useState<ImportIssue[]>([])
+  const [issues, setIssues] = useState<(ImportIssue | { reason: string })[]>([])
   const errorDialog = useRef<HTMLDialogElement>(null)
   const selectedCount = fields.filter(({ kind }) => files[kind]).length
 
@@ -39,7 +39,14 @@ export default function App() {
         errorDialog.current?.showModal()
         return
       }
-      setReview({ gr, inv, po })
+      setReview({
+        rowCounts: { GR: gr.rows.length, Inv: inv.rows.length, PO: po.rows.length },
+        report: reviewInvoices({ gr, inv, po }),
+      })
+    } catch (error) {
+      if (!(error instanceof ReviewRangeError)) throw error
+      setIssues([{ reason: error.message }])
+      errorDialog.current?.showModal()
     } finally {
       setBusy(false)
     }
@@ -102,7 +109,7 @@ export default function App() {
           {review && (
             <section className="success">
               <strong>Prüfungsprozess gestartet</strong>
-              <p>{review.gr.rows.length} GR-, {review.inv.rows.length} Inv- und {review.po.rows.length} PO-Zeilen eingelesen.</p>
+              <p>{review.rowCounts.GR} GR-, {review.rowCounts.Inv} Inv- und {review.rowCounts.PO} PO-Zeilen eingelesen.</p>
             </section>
           )}
         </div>
@@ -111,10 +118,12 @@ export default function App() {
       <dialog ref={errorDialog} aria-labelledby="error-title">
         <h2 id="error-title">Fehler: CSV Dateien überprüfen</h2>
         <ul className="issues">
-          {issues.map(({ kind, file, line, reason }, index) => (
+          {issues.map((issue, index) => (
             <li key={index}>
-              <strong>{kind} · {file}{line !== undefined && ', Zeile ' + line}</strong>
-              <span>{reason}</span>
+              {'kind' in issue && (
+                <strong>{issue.kind} · {issue.file}{issue.line !== undefined && ', Zeile ' + issue.line}</strong>
+              )}
+              <span>{issue.reason}</span>
             </li>
           ))}
         </ul>

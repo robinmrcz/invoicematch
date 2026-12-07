@@ -12,7 +12,7 @@ Der Code wurde mit OpenAI Codex generiert; die fachliche Steuerung und Prüfung 
 
 ## Stand des Prototyps
 
-Der aktuelle Stand auf GitHub umfasst die Dateiauswahl für GR, Inv und PO sowie die CSV-Aufbereitung. Wählen Sie aus einem Testdatenordner die drei CSV-Dateien aus und klicken Sie auf **Start**. Die Anwendung liest die Dateien lokal im Browser ein. Bei CSV-Fehlern zeigt der Dialog die betroffene Datei und, sofern verfügbar, die Zeilennummer. Bei Erfolg sehen Sie die Zahl der eingelesenen Positionen.
+Wählen Sie aus einem Testdatenordner die drei CSV-Dateien für GR, Inv und PO aus und klicken Sie auf **Start**. Die Anwendung liest die Dateien lokal im Browser ein und prüft je Rechnung Zuordnung, Zahlungskonditionen, Mengen und Preise. Bei CSV-Fehlern zeigt der Dialog die betroffene Datei und, sofern verfügbar, die Zeilennummer. Bei Erfolg zeigt die Oberfläche die Zahl der eingelesenen Positionen. Die Prüfergebnisse samt Hinweisen liegen intern vor. Die Batch- und Detailansicht, der JSON-Export und die Überarbeitung des Farbschemas sind für spätere Schritte vorgesehen.
 
 Die folgenden Funktionen und Projektstrukturen beschreiben den geplanten Ausbau der Rechnungsprüfung.
 
