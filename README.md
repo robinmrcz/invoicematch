@@ -10,10 +10,12 @@ Entwicklungsauftrag #2 im Masterseminar DT IV des Lehrstuhls für Digitale Trans
 
 1. Aus einem Ordner in `testdata/` die drei Dateien PO.csv, GR.csv und INV.csv auswählen.
 2. **Start** klicken. Die Prüfung läuft lokal im Browser.
-3. In der Batch-Übersicht eine Rechnung wählen, um Positionen und Prüfhinweise zu sehen.
+3. In der Batchübersicht eine Rechnung wählen, um Positionsaudit und Prüfhinweise zu sehen.
 4. Den Bericht im JSON-Inspektor ansehen oder mit **JSON herunterladen** exportieren.
 
-Fehler in einzelnen Zeilen stoppen den Lauf nicht, sondern erscheinen im Prüfprotokoll mit Datei, Zeile und Grund. Fehler, die eine ganze Datei betreffen, öffnen einen Fehlerdialog.
+Fehler in einzelnen Zeilen stoppen den Lauf nicht, sondern erscheinen im Prüfprotokoll mit Datei, Zeile und Grund. Fehler, die eine ganze Datei betreffen, öffnen den Dialog „Fehler: CSV Dateien überprüfen“.
+
+Oben rechts lässt sich zwischen hellem und dunklem Design umschalten.
 
 ## Funktionen
 
@@ -32,16 +34,15 @@ Fehler in einzelnen Zeilen stoppen den Lauf nicht, sondern erscheinen im Prüfpr
 | Build | Vite |
 | CSV und Validierung | Papa Parse, Zod |
 | Tests | Vitest |
-| Hosting | Vercel (automatisches Deployment bei jedem Commit) |
+| Hosting | Vercel |
 
 ## Projektstruktur
 
-    docs/           Entwicklungsauftrag und Fachregeln
+    docs/           Entwicklungsauftrag, Fachregeln und Dokumentation
     testdata/       Offizielle Testdaten (Hauptdatensatz, Testfälle 1–4)
     src/engine/     Prüflogik, unabhängig von der Oberfläche
     src/ui/         Benutzeroberfläche
     tests/          Automatisierte Tests
-    AGENTS.md       Verbindliche Regeln für Codex
 
 ## Lokal starten
 
@@ -50,12 +51,13 @@ Voraussetzung: [Node.js](https://nodejs.org) (LTS)
     npm install      # Abhängigkeiten installieren
     npm run dev      # App starten (z. B. http://localhost:5173)
     npm test         # Tests ausführen
+    npm run build    # Produktionsversion bauen
 
 ## Testdaten
 
 | Ordner | Inhalt | Erwartet |
 | --- | --- | --- |
-| `00_Hauptdatensatz` | 10 Bestellungen, 5 Lieferanten, 10 Rechnungen | – |
+| `00_Hauptdatensatz` | 10 Bestellungen, 5 Lieferanten, 10 Rechnungen | 4 × `FULL_APPROVAL`, 4 × `PARTIAL_APPROVAL`, 2 × `FULL_BLOCK` |
 | `01a_Testfall_Toleranz_10_24` | Toleranz-Grenzfall | `FULL_APPROVAL` |
 | `01b_Testfall_Toleranz_10_26` | Gegenprobe, beide Grenzen überschritten | `FULL_BLOCK` |
 | `02_Testfall_Teillieferung` | 12 von 20 Stück geliefert | `PARTIAL_APPROVAL` |
@@ -66,6 +68,7 @@ Voraussetzung: [Node.js](https://nodejs.org) (LTS)
 
 - [Entwicklungsauftrag](docs/entwicklungsauftrag.pdf)
 - [Fachregeln](docs/fachregeln.md)
+- Entwicklungs- und Testbericht mit den Links zu den Codex-Chats: `docs/` (finale PDF-Fassung)
 
 ## Team
 
