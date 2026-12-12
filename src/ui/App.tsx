@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { importCsv, type FileKind, type ImportIssue } from '../engine/importCsv'
 import { reviewInvoices, ReviewRangeError, type ReviewReport } from '../engine/reviewInvoices'
 import ReviewResults from './ReviewResults'
+import ThemeSwitch from './ThemeSwitch'
 import logo from '../../Leuchtendes grünes I mit Swoosh.png'
 
 const fields = [
@@ -63,6 +64,7 @@ export default function App() {
             <span>InvoiceMatch</span>
           </div>
           <span className="brand-context">Prüf-Cockpit</span>
+          <ThemeSwitch />
         </div>
       </header>
 
